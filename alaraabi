@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>أداة استكشاف الهيمنة الدماغية</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Subtle & Sophisticated -->
+    <!-- Application Structure Plan: The SPA is designed as an interactive journey for self-discovery. It uses a single-page, multi-section layout with a language toggle for AR/EN. The structure is: 1. Introduction: Sets the scientific context. 2. Interactive Comparison: A core feature allowing users to compare left/right brain traits across different domains (thinking, personality) via clickable tabs, promoting active engagement. 3. Self-Assessment Quiz: An interactive tool, not just static text, that provides a personalized result with a Chart.js visualization and tailored advice. This directly addresses the user's need for a practical coaching tool. 4. Deeper Insights: An accordion section for advanced topics like gender differences and professional tools, keeping the UI clean. 5. Resources: A final reference list. This structure was chosen to guide the user from general knowledge to personal application and deeper learning, making it more effective than a linear report for coaching purposes. -->
+    <!-- Visualization & Content Choices: 1. Introduction: Goal: Inform. Method: Styled text (HTML/Tailwind). Interaction: Language toggle. Justification: Sets the stage clearly. 2. Comparison: Goal: Compare. Method: Two-column cards (HTML/Tailwind). Interaction: JS-powered tabs update card content without a page reload. Justification: Highly interactive and directly compares traits as requested. 3. Quiz: Goal: Inform/Organize. Viz: Horizontal Bar Chart (Chart.js/Canvas). Method: HTML form for questions, JS for scoring. Interaction: User answers and clicks a button to see dynamic results (chart + text). Justification: Provides instant, personalized feedback, which is key for a coaching tool. 4. Deeper Insights: Goal: Organize. Method: Accordion (HTML/Tailwind/JS). Interaction: Click to expand/collapse. Justification: Hides complex info until needed, reducing clutter. 5. Resources: Goal: Organize. Method: Styled list (HTML). All methods avoid SVG/Mermaid as required. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body { font-family: 'Tajawal', sans-serif; scroll-behavior: smooth; }
+        .chart-container { position: relative; width: 100%; max-width: 600px; margin-left: auto; margin-right: auto; height: 150px; max-height: 200px; }
+        .smooth-transition { transition: all 0.3s ease-in-out; }
+        .active-tab { background-color: #2E5077; color: #FFFFFF; }
+        .inactive-tab { background-color: #EAEAEA; color: #2E5077; }
+        .btn-primary { background-color: #2E5077; color: white; transition: background-color 0.3s; }
+        .btn-primary:hover { background-color: #607B7D; }
+        .btn-secondary { background-color: #C3B2E3; color: white; transition: background-color 0.3s; }
+        .btn-secondary:hover { background-color: #8C77B5; }
+        .card { background-color: #FFFFFF; border: 1px solid #EAEAEA; }
+        .rtl-container { direction: rtl; }
+        .ltr-container { direction: ltr; }
+        #loading-modal { z-index: 1000; }
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-radius: 50%;
+            border-top: 4px solid #C3B2E3;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800" id="main-body">
+
+    <div class="container mx-auto p-4 md:p-8">
+
+        <header class="text-center mb-12">
+            <div id="author-credit" class="text-lg text-[#607B7D] mb-1"></div>
+            <h1 id="main-title" class="text-4xl md:text-5xl font-bold text-[#2E5077] mb-2"></h1>
+            <p id="main-subtitle" class="text-lg text-[#607B7D]"></p>
+            <div class="mt-4">
+                <button id="lang-toggle" class="px-4 py-2 rounded-md shadow btn-primary"></button>
+            </div>
+        </header>
+
+        <main class="space-y-16">
+
+            <section id="intro" class="text-center max-w-3xl mx-auto">
+                <h2 id="intro-title" class="text-3xl font-bold text-[#2E5077] mb-4"></h2>
+                <p id="intro-text" class="text-base md:text-lg leading-relaxed"></p>
+            </section>
+
+            <section id="comparison">
+                <h2 id="comparison-title" class="text-3xl font-bold text-[#2E5077] mb-6 text-center"></h2>
+                <div id="tabs" class="flex flex-wrap justify-center gap-2 md:gap-4 mb-8">
+                    <button data-tab="thinking" class="tab-btn px-4 py-2 text-sm md:text-base font-semibold rounded-full smooth-transition active-tab" id="tab-thinking"></button>
+                    <button data-tab="traits" class="tab-btn px-4 py-2 text-sm md:text-base font-semibold rounded-full smooth-transition inactive-tab" id="tab-traits"></button>
+                    <button data-tab="communication" class="tab-btn px-4 py-2 text-sm md:text-base font-semibold rounded-full smooth-transition inactive-tab" id="tab-communication"></button>
+                    <button data-tab="motivation" class="tab-btn px-4 py-2 text-sm md:text-base font-semibold rounded-full smooth-transition inactive-tab" id="tab-motivation"></button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto">
+                    <div class="card rounded-xl shadow-lg p-6">
+                        <h3 id="left-brain-title" class="text-2xl font-bold text-[#2E5077] mb-4 text-center"></h3>
+                        <div id="left-brain-content" class="space-y-3"></div>
+                    </div>
+                    <div class="card rounded-xl shadow-lg p-6">
+                        <h3 id="right-brain-title" class="text-2xl font-bold text-[#C3B2E3] mb-4 text-center"></h3>
+                        <div id="right-brain-content" class="space-y-3"></div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="assessment">
+                <h2 id="assessment-title" class="text-3xl font-bold text-[#2E5077] mb-8 text-center"></h2>
+                <div class="card max-w-4xl mx-auto rounded-xl shadow-lg p-6 md:p-8">
+                    <form id="quiz-form" class="space-y-6"></form>
+                    <div class="text-center mt-8">
+                        <button type="button" id="show-results-btn" class="px-8 py-3 rounded-lg shadow-md font-bold text-lg btn-secondary"></button>
+                    </div>
+                </div>
+                <div id="results-container" class="hidden mt-8 max-w-4xl mx-auto card rounded-xl shadow-lg p-6 md:p-8">
+                    <h3 id="results-title" class="text-2xl font-bold text-[#2E5077] mb-4 text-center"></h3>
+                    <div class="chart-container mb-6">
+                        <canvas id="results-chart"></canvas>
+                    </div>
+                    <h4 id="result-category" class="text-xl font-bold text-center mb-2"></h4>
+                    <p id="result-description" class="text-center mb-6"></p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <h5 id="strengths-title" class="text-lg font-bold text-[#2E5077] mb-2"></h5>
+                            <ul id="strengths-list" class="list-disc list-inside space-y-1"></ul>
+                        </div>
+                        <div>
+                            <h5 id="development-title" class="text-lg font-bold text-[#607B7D] mb-2"></h5>
+                            <ul id="development-list" class="list-disc list-inside space-y-1"></ul>
+                        </div>
+                    </div>
+                    <div class="flex flex-col md:flex-row justify-center items-center gap-4 mt-8">
+                        <button id="career-tips-btn" class="px-6 py-3 rounded-lg shadow-md font-bold text-lg btn-primary"></button>
+                        <button id="personal-plan-btn" class="px-6 py-3 rounded-lg shadow-md font-bold text-lg btn-secondary"></button>
+                    </div>
+                    <div id="gemini-output-container" class="mt-8 hidden">
+                        <h3 id="gemini-output-title" class="text-xl font-bold mb-4 text-center"></h3>
+                        <div id="gemini-output" class="text-gray-700"></div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="insights">
+                <h2 id="insights-title" class="text-3xl font-bold text-[#2E5077] mb-8 text-center"></h2>
+                <div class="max-w-3xl mx-auto space-y-4">
+                    <div class="card rounded-lg shadow-md">
+                        <button class="accordion-toggle w-full text-start p-4 font-bold text-lg flex justify-between items-center">
+                            <span id="gender-title"></span>
+                            <span>&#9662;</span>
+                        </button>
+                        <div class="accordion-content hidden p-4 border-t border-gray-200">
+                            <p id="gender-text"></p>
+                        </div>
+                    </div>
+                    <div class="card rounded-lg shadow-md">
+                        <button class="accordion-toggle w-full text-start p-4 font-bold text-lg flex justify-between items-center">
+                            <span id="tools-title"></span>
+                            <span>&#9662;</span>
+                        </button>
+                        <div class="accordion-content hidden p-4 border-t border-gray-200">
+                            <p id="tools-text"></p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="references">
+                 <h2 id="references-title" class="text-3xl font-bold text-[#2E5077] mb-8 text-center"></h2>
+                 <div class="max-w-3xl mx-auto card rounded-lg shadow-md p-6">
+                     <ul id="references-list" class="space-y-3"></ul>
+                 </div>
+            </section>
+        </main>
+
+        <footer class="text-center mt-16 pt-8 border-t border-gray-300">
+            <p id="footer-text" class="text-[#607B7D]"></p>
+        </footer>
+    </div>
+<div id="loading-modal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-75 flex items-center justify-center p-4">
+    <div class="bg-white rounded-lg shadow-xl p-6 md:p-8 flex flex-col items-center">
+        <div class="loader"></div>
+        <p id="loading-message" class="mt-4 text-center font-bold text-lg"></p>
+    </div>
+</div>
+
+<script>
+const content = {
+    ar: {
+        dir: 'rtl',
+        htmlLang: 'ar',
+        authorCredit: 'إعداد الخبير والكوتش الدولي: <span class="font-bold text-[#C3B2E3]">خالد العرابي</span>',
+        mainTitle: 'استكشاف الهيمنة الدماغية',
+        mainSubtitle: 'أداة تفاعلية لفهم أسلوب تفكيرك وتطوير ذاتك',
+        langToggle: 'Switch to English',
+        introTitle: 'ما هي الهيمنة الدماغية؟',
+        introText: 'يشير مفهوم الهيمنة الدماغية إلى تفضيل الفرد الطبيعي لاستخدام أحد نصفي الدماغ (الأيمن أو الأيسر) على الآخر عند معالجة المعلومات واتخاذ القرارات. هذا لا يعني أننا نستخدم نصفًا واحدًا فقط، فكلا النصفين يعملان معًا بتناغم. لكن، يميل كل شخص إلى الاعتماد على أسلوب معين يعكس خصائص أحد النصفين بشكل أكبر، مما يؤثر على شخصيته، طريقة تفكيره، وأسلوب تواصله. هذه الأداة ستساعدك على اكتشاف نمطك السائد وكيفية استثماره للتطور الشخصي.',
+        comparisonTitle: 'عالَمَا الدماغ: مقارنة تفاعلية',
+        tabThinking: 'أسلوب التفكير',
+        tabTraits: 'السمات الشخصية',
+        tabCommunication: 'التواصل',
+        tabMotivation: 'الدوافع',
+        leftBrainTitle: 'النصف الأيسر (التحليلي)',
+        rightBrainTitle: 'النصف الأيمن (الإبداعي)',
+        comparisonData: {
+            thinking: {
+                left: ['التفكير المنطقي والتحليلي', 'التركيز على التفاصيل', 'التعامل مع الأرقام والبيانات'],
+                right: ['التفكير الشمولي والحدسي', 'رؤية الصورة الكلية', 'التعامل مع المشاعر والعلاقات']
+            },
+            traits: {
+                left: ['منظم ومخطط', 'واقعي ومنهجي', 'دقيق وحذر'],
+                right: ['عفوي ومرن', 'خيالي ومجازي', 'مغامر ومخاطر']
+            },
+            communication: {
+                left: ['مباشر وواضح', 'يفضل الحقائق والأرقام', 'يركز على النقاشات الجدية'],
+                right: ['تعبيري وعاطفي', 'يستخدم الاستعارات والقصص', 'يركز على العلاقات والدعم']
+            },
+            motivation: {
+                left: ['النتائج والنجاح', 'التحليل المنطقي', 'النظام والترتيب'],
+                right: ['التجربة والنمو', 'الإبداع والتعبير عن الذات', 'العلاقات الإنسانية']
+            }
+        },
+        assessmentTitle: 'اختبار بسيط: اكتشف نمطك السائد',
+        showResultsBtn: 'أظهر نتيجتي',
+        quiz: [
+            { q: "عند حل مشكلة، هل تميل إلى:", a: "تحليلها خطوة بخطوة ومنطقياً", b: "استخدام حدسك وتصور الحل بشكل إجمالي" },
+            { q: "عندما تتحدث، هل تستخدم:", a: "حقائق وأرقام محددة", b: "قصص وتشبيهات لتوصيل الفكرة" },
+            { q: "أيهما تفضل:", a: "كتابة قائمة مهام يومية", b: "الانطلاق في يومك بعفوية" },
+            { q: "في بيئة العمل، هل تجد نفسك:", a: "محللًا للمشكلة والبحث عن أسبابها", b: "مفكرًا بأفكار جديدة ومختلفة" }
+        ],
+        resultsTitle: 'نتيجتك',
+        resultCategoryLeft: 'نمطك السائد يميل إلى النصف الأيسر',
+        resultCategoryRight: 'نمطك السائد يميل إلى النصف الأيمن',
+        resultCategoryBalanced: 'لديك نمط متوازن بين النصفين',
+        resultDescriptionLeft: 'أنت تميل إلى التفكير المنطقي والتحليلي. تجيد التعامل مع التفاصيل، الأرقام، والبيانات. تنظيمك وتخطيطك المسبق هما مفتاح نجاحك.',
+        resultDescriptionRight: 'أنت تميل إلى التفكير الإبداعي والحدسي. ترى الصورة الكبيرة وتجيد التعامل مع الأفكار الجديدة والعواطف. مرونتك وقدرتك على التخيل هما من أبرز مميزاتك.',
+        resultDescriptionBalanced: 'أنت تمتلك المرونة للتنقل بين أساليب التفكير المختلفة حسب الموقف. يمكنك أن تكون تحليليًا عند الحاجة، وإبداعيًا في مواقف أخرى، مما يمنحك رؤية شاملة.',
+        results: {
+            left: {
+                strengths: ['التنظيم والتخطيط', 'القدرة على التحليل العميق', 'المنطقية في اتخاذ القرار'],
+                development: ['تطوير المرونة وقبول الأفكار الجديدة', 'الاستماع للمشاعر والحدس', 'ممارسة الأنشطة الإبداعية مثل الرسم أو الموسيقى']
+            },
+            right: {
+                strengths: ['الإبداع والابتكار', 'رؤية الصورة الكلية', 'الذكاء العاطفي'],
+                development: ['تطوير مهارات التخطيط والتنظيم', 'التدرب على التفكير المنطقي وجمع البيانات', 'التركيز على إتمام مهمة واحدة قبل الانتقال لأخرى']
+            },
+            balanced: {
+                strengths: ['المرونة والتكيف', 'القدرة على رؤية الأمرين (التفاصيل والصورة الكلية)', 'التفكير الشامل'],
+                development: ['تحديد أي من النمطين تحتاج إلى تعزيزه في مواقف معينة', 'الاستفادة من كل نمط في وقته ومكانه', 'الموازنة بين المهام التي تتطلب التفكير التحليلي والإبداعي']
+            }
+        },
+        strengthsTitle: 'نقاط القوة بناءً على نمطك:',
+        developmentTitle: 'نصائح للتطوير والتوازن:',
+        careerTipsBtn: '✨ نصائح مهنية مقترحة ✨',
+        personalPlanBtn: '✨ خطة تطوير شخصية مخصصة ✨',
+        geminiOutputTitleCareer: 'مقترحات مهنية مبنية على الذكاء الاصطناعي',
+        geminiOutputTitlePlan: 'خطة تطوير شخصية من الذكاء الاصطناعي',
+        insightsTitle: 'رؤى أعمق',
+        genderTitle: 'هل توجد فروق بين الذكر والأنثى؟',
+        genderText: 'تشير بعض الأبحاث إلى وجود فروق إحصائية دقيقة في متوسط بنية الدماغ ووظيفته بين الجنسين، لكن هذه الفروق صغيرة جدًا مقارنة بالتشابه الهائل. على سبيل المثال، قد يُظهر الرجال ميلاً طفيفاً نحو التخصص في نصف دماغي واحد لمهام معينة (مثل اللغة)، بينما تُظهر النساء ميلاً أكبر لاستخدام كلا النصفين معاً. ومع ذلك، الأهم من ذلك هو أن التباين الفردي داخل كل جنس أكبر بكثير من متوسط الفرق بينهما. لذا، لا يمكن التنبؤ بنمط الهيمنة الدماغية لشخص ما بناءً على جنسه فقط، فكل دماغ فريد من نوعه.',
+        toolsTitle: 'أدوات التقييم الاحترافية',
+        toolsText: 'إلى جانب الاختبارات البسيطة، توجد أدوات تقييم علمية معتمدة توفر تحليلاً أكثر عمقاً ودقة. أشهر هذه الأدوات هو "مقياس هيرمان للهيمنة الدماغية" (HBDI)، الذي يقسم الدماغ إلى أربعة أنماط تفكير بدلاً من اثنين فقط (تحليلي، تنظيمي، علائقي، إبداعي). تستخدم هذه الأدوات في كبرى الشركات والمؤسسات لتطوير القيادات، بناء الفرق، وتعزيز التواصل. إنها توفر "تغذية راجعة" مفصلة تساعد الأفراد على فهم نقاط قوتهم الكامنة ومجالات التطوير المحتملة بشكل شامل.',
+        referencesTitle: 'مراجع ومصادر للقراءة',
+        references: [
+            '<li><span class="font-bold">"الرسم على الجانب الأيمن من الدماغ"</span> - بيتي إدواردز: كتاب كلاسيكي يستكشف كيفية إطلاق العنان للإبداع من خلال تنشيط النصف الأيمن.</li>',
+            '<li><span class="font-bold">أبحاث روجر سبيري:</span> الحائز على جائزة نوبل لأبحاثه الرائدة حول وظائف نصفي الدماغ المنفصلين.</li>',
+            '<li><span class="font-bold">"السيد ومبعوثه: الدماغ المنقسم وصناعة العالم الغربي"</span> - إيان ماكجيلكريست: كتاب عميق يحلل تأثير هيمنة كل نصف دماغ على الحضارة.</li>',
+            '<li><span class="font-bold">"مقياس هيرمان للهيمنة الدماغية (HBDI)":</span> أداة تقييم احترافية مبنية على هذه المفاهيم وتستخدم على نطاق واسع في تطوير الشركات.</li>'
+        ],
+        loadingMessage: 'جاري توليد المحتوى...'
+    },
+    en: {
+        dir: 'ltr',
+        htmlLang: 'en',
+        authorCredit: 'Prepared by International Coach and Expert: <span class="font-bold text-[#C3B2E3]">Khalid Al-Arabi</span>',
+        mainTitle: 'Brain Dominance Explorer',
+        mainSubtitle: 'An Interactive Tool to Understand Your Thinking Style and Foster Personal Growth',
+        langToggle: 'التحويل إلى العربية',
+        introTitle: 'What is Brain Dominance?',
+        introText: 'Brain dominance refers to an individual\'s natural preference for using one hemisphere of the brain (right or left) over the other when processing information and making decisions. This doesn\'t mean we only use one half; both hemispheres work together in harmony. However, each person tends to rely on a specific style that more strongly reflects the characteristics of one hemisphere, influencing their personality, thinking patterns, and communication style. This tool will help you discover your dominant pattern and how to leverage it for personal development.',
+        comparisonTitle: 'The Two Worlds of the Brain: An Interactive Comparison',
+        tabThinking: 'Thinking Style',
+        tabTraits: 'Personality Traits',
+        tabCommunication: 'Communication',
+        tabMotivation: 'Motivations',
+        leftBrainTitle: 'Left Hemisphere (Analytical)',
+        rightBrainTitle: 'Right Hemisphere (Creative)',
+        comparisonData: {
+            thinking: {
+                left: ['Logical and analytical thinking', 'Focus on details', 'Handling numbers and data'],
+                right: ['Holistic and intuitive thinking', 'Seeing the big picture', 'Handling emotions and relationships']
+            },
+            traits: {
+                left: ['Organized and planned', 'Realistic and methodical', 'Accurate and cautious'],
+                right: ['Spontaneous and flexible', 'Imaginative and metaphorical', 'Adventurous and risk-taking']
+            },
+            communication: {
+                left: ['Direct and clear', 'Prefers facts and figures', 'Focuses on serious discussions'],
+                right: ['Expressive and emotional', 'Uses metaphors and stories', 'Focuses on relationships and support']
+            },
+            motivation: {
+                left: ['Results and success', 'Logical analysis', 'Order and organization'],
+                right: ['Experience and growth', 'Creativity and self-expression', 'Human relationships']
+            }
+        },
+        assessmentTitle: 'Simple Quiz: Discover Your Dominant Style',
+        showResultsBtn: 'Show My Results',
+        quiz: [
+            { q: "When solving a problem, do you tend to:", a: "Analyze it step-by-step and logically", b: "Use your intuition and visualize the solution holistically" },
+            { q: "When you speak, do you use:", a: "Specific facts and figures", b: "Stories and metaphors to convey the idea" },
+            { q: "Which do you prefer:", a: "Writing a daily to-do list", b: "Starting your day spontaneously" },
+            { q: "In a work environment, do you find yourself:", a: "Analyzing the problem and searching for its causes", b: "Thinking of new and different ideas" }
+        ],
+        resultsTitle: 'Your Results',
+        resultCategoryLeft: 'Your Dominant Style Leans Towards the Left Hemisphere',
+        resultCategoryRight: 'Your Dominant Style Leans Towards the Right Hemisphere',
+        resultCategoryBalanced: 'You Have a Balanced Style Between Both Hemispheres',
+        resultDescriptionLeft: 'You tend towards logical and analytical thinking. You excel at handling details, numbers, and data. Your organization and advance planning are keys to your success.',
+        resultDescriptionRight: 'You tend towards creative and intuitive thinking. You see the big picture and excel with new ideas and emotions. Your flexibility and imagination are among your greatest strengths.',
+        resultDescriptionBalanced: 'You possess the flexibility to shift between different thinking styles depending on the situation. You can be analytical when needed, and creative in other scenarios, giving you a comprehensive perspective.',
+        results: {
+            left: {
+                strengths: ['Organization and planning', 'Ability for deep analysis', 'Logical decision-making'],
+                development: ['Developing flexibility and accepting new ideas', 'Listening to emotions and intuition', 'Practicing creative activities like drawing or music']
+            },
+            right: {
+                strengths: ['Creativity and innovation', 'Seeing the big picture', 'Emotional intelligence'],
+                development: ['Developing planning and organizational skills', 'Practicing logical thinking and data collection', 'Focusing on completing one task before moving to the next']
+            },
+            balanced: {
+                strengths: ['Flexibility and adaptability', 'Ability to see both (details and the big picture)', 'Holistic thinking'],
+                development: ['Identifying which style to enhance in specific situations', 'Utilizing each style in its time and place', 'Balancing tasks that require analytical and creative thinking']
+            }
+        },
+        strengthsTitle: 'Strengths Based on Your Style:',
+        developmentTitle: 'Tips for Development and Balance:',
+        careerTipsBtn: '✨ Suggested Career Tips ✨',
+        personalPlanBtn: '✨ Personalized Development Plan ✨',
+        geminiOutputTitleCareer: 'AI-Powered Career Suggestions',
+        geminiOutputTitlePlan: 'AI-Powered Personal Development Plan',
+        insightsTitle: 'Deeper Insights',
+        genderTitle: 'Are There Differences Between Males and Females?',
+        genderText: 'Some research suggests there are subtle statistical average differences in brain structure and function between sexes, but these differences are very small compared to the vast similarities. For example, males may show a slight tendency towards more specialization in one hemisphere for certain tasks (like language), while females may show a greater tendency to use both hemispheres together. However, crucially, the individual variation within each gender is far greater than the average difference between them. Therefore, one cannot predict a person\'s brain dominance pattern based on their gender alone; every brain is unique.',
+        toolsTitle: 'Professional Assessment Tools',
+        toolsText: 'Besides simple quizzes, there are scientifically validated assessment tools that provide a deeper and more accurate analysis. The most famous is the Hermann Brain Dominance Instrument (HBDI), which divides the brain into four thinking styles instead of just two (Analytical, Organizational, Relational, and Creative). These tools are used in major corporations and institutions for leadership development, team building, and enhancing communication. They provide detailed feedback that helps individuals comprehensively understand their inherent strengths and potential areas for development.',
+        referencesTitle: 'References and Sources for Reading',
+        references: [
+            '<li><span class="font-bold">"Drawing on the Right Side of the Brain"</span> - Betty Edwards: A classic book that explores how to unlock creativity by activating the right hemisphere.</li>',
+            '<li><span class="font-bold">Research by Roger W. Sperry:</span> Nobel laureate for his groundbreaking research on the functions of the separated brain hemispheres.</li>',
+            '<li><span class="font-bold">"The Master and His Emissary: The Divided Brain and the Making of the Western World"</span> - Iain McGilchrist: A profound book analyzing the impact of each hemisphere\'s dominance on civilization.</li>',
+            '<li><span class="font-bold">"Hermann Brain Dominance Instrument (HBDI)":</span> A professional assessment tool built on these concepts, widely used in corporate development.</li>'
+        ],
+        loadingMessage: 'Generating content...'
+    }
+};
+
+let currentLang = 'ar';
+let resultsChart;
+
+document.addEventListener('DOMContentLoaded', () => {
+    const langToggle = document.getElementById('lang-toggle');
+    langToggle.addEventListener('click', toggleLanguage);
+
+    const tabButtons = document.querySelectorAll('.tab-btn');
+    tabButtons.forEach(button => {
+        button.addEventListener('click', () => {
+            tabButtons.forEach(btn => {
+                btn.classList.remove('active-tab');
+                btn.classList.add('inactive-tab');
+            });
+            button.classList.add('active-tab');
+            button.classList.remove('inactive-tab');
+            updateComparisonContent(button.dataset.tab);
+        });
+    });
+
+    const showResultsBtn = document.getElementById('show-results-btn');
+    showResultsBtn.addEventListener('click', showResults);
+    
+    const accordions = document.querySelectorAll('.accordion-toggle');
+    accordions.forEach(accordion => {
+        accordion.addEventListener('click', () => {
+            const content = accordion.nextElementSibling;
+            const arrow = accordion.querySelector('span:last-child');
+            content.classList.toggle('hidden');
+            if (content.classList.contains('hidden')) {
+                arrow.innerHTML = '&#9662;';
+            } else {
+                arrow.innerHTML = '&#9652;';
+            }
+        });
+    });
+
+    const careerTipsBtn = document.getElementById('career-tips-btn');
+    careerTipsBtn.addEventListener('click', () => getGeminiOutput('career'));
+
+    const personalPlanBtn = document.getElementById('personal-plan-btn');
+    personalPlanBtn.addEventListener('click', () => getGeminiOutput('plan'));
+
+    renderContent(currentLang);
+    initChart();
+});
+
+function toggleLanguage() {
+    currentLang = currentLang === 'ar' ? 'en' : 'ar';
+    renderContent(currentLang);
+}
+
+function renderContent(lang) {
+    const c = content[lang];
+    document.documentElement.lang = c.htmlLang;
+    document.documentElement.dir = c.dir;
+    
+    if(lang === 'ar') {
+        document.getElementById('main-body').classList.add('rtl-container');
+        document.getElementById('main-body').classList.remove('ltr-container');
+    } else {
+        document.getElementById('main-body').classList.add('ltr-container');
+        document.getElementById('main-body').classList.remove('rtl-container');
+    }
+
+    document.getElementById('author-credit').innerHTML = c.authorCredit;
+    document.getElementById('main-title').textContent = c.mainTitle;
+    document.getElementById('main-subtitle').textContent = c.mainSubtitle;
+    document.getElementById('lang-toggle').textContent = c.langToggle;
+    document.getElementById('intro-title').textContent = c.introTitle;
+    document.getElementById('intro-text').textContent = c.introText;
+    document.getElementById('comparison-title').textContent = c.comparisonTitle;
+    document.getElementById('tab-thinking').textContent = c.tabThinking;
+    document.getElementById('tab-traits').textContent = c.tabTraits;
+    document.getElementById('tab-communication').textContent = c.tabCommunication;
+    document.getElementById('tab-motivation').textContent = c.tabMotivation;
+    document.getElementById('left-brain-title').textContent = c.leftBrainTitle;
+    document.getElementById('right-brain-title').textContent = c.rightBrainTitle;
+    document.getElementById('assessment-title').textContent = c.assessmentTitle;
+    document.getElementById('show-results-btn').textContent = c.showResultsBtn;
+    document.getElementById('results-title').textContent = c.resultsTitle;
+    document.getElementById('strengths-title').textContent = c.strengthsTitle;
+    document.getElementById('development-title').textContent = c.developmentTitle;
+    document.getElementById('career-tips-btn').textContent = c.careerTipsBtn;
+    document.getElementById('personal-plan-btn').textContent = c.personalPlanBtn;
+    document.getElementById('insights-title').textContent = c.insightsTitle;
+    document.getElementById('gender-title').textContent = c.genderTitle;
+    document.getElementById('gender-text').textContent = c.genderText;
+    document.getElementById('tools-title').textContent = c.toolsTitle;
+    document.getElementById('tools-text').textContent = c.toolsText;
+    document.getElementById('references-title').textContent = c.referencesTitle;
+    document.getElementById('footer-text').textContent = c.footerText;
+    
+    const referencesList = document.getElementById('references-list');
+    if (referencesList) {
+        referencesList.innerHTML = c.references.join('');
+    }
+
+    const loadingMessageElement = document.getElementById('loading-message');
+    if (loadingMessageElement) {
+        loadingMessageElement.textContent = c.loadingMessage;
+    }
+
+    buildQuiz(lang);
+    updateComparisonContent('thinking');
+    document.getElementById('results-container').classList.add('hidden');
+    document.getElementById('gemini-output-container').classList.add('hidden');
+}
+
+function updateComparisonContent(tab) {
+    const data = content[currentLang].comparisonData[tab];
+    document.getElementById('left-brain-content').innerHTML = data.left.map(item => `<p>${item}</p>`).join('');
+    document.getElementById('right-brain-content').innerHTML = data.right.map(item => `<p>${item}</p>`).join('');
+}
+
+function buildQuiz(lang) {
+    const quizForm = document.getElementById('quiz-form');
+    const quizData = content[lang].quiz;
+    let quizHTML = '';
+    quizData.forEach((item, index) => {
+        quizHTML += `
+            <div class="quiz-question">
+                <p class="font-semibold mb-3">${index + 1}. ${item.q}</p>
+                <div class="flex flex-col md:flex-row gap-2 md:gap-4">
+                    <label class="flex-1 p-3 border rounded-lg cursor-pointer hover:bg-gray-100">
+                        <input type="radio" name="q${index}" value="a" class="mx-2"> ${item.a}
+                    </label>
+                    <label class="flex-1 p-3 border rounded-lg cursor-pointer hover:bg-gray-100">
+                        <input type="radio" name="q${index}" value="b" class="mx-2"> ${item.b}
+                    </label>
+                </div>
+            </div>
+        `;
+    });
+    quizForm.innerHTML = quizHTML;
+}
+
+let userDominanceType = 'balanced';
+
+function showResults() {
+    const quizForm = document.getElementById('quiz-form');
+    const totalQuestions = content[currentLang].quiz.length;
+    let leftScore = 0;
+    let rightScore = 0;
+
+    for (let i = 0; i < totalQuestions; i++) {
+        const selected = quizForm.querySelector(`input[name="q${i}"]:checked`);
+        if (!selected) {
+            showModal(content[currentLang].lang === 'ar' ? 'الرجاء الإجابة على جميع الأسئلة.' : 'Please answer all questions.');
+            return;
+        }
+        if (selected.value === 'a') {
+            leftScore++;
+        } else {
+            rightScore++;
+        }
+    }
+
+    const leftPercentage = (leftScore / totalQuestions) * 100;
+    const rightPercentage = (rightScore / totalQuestions) * 100;
+
+    updateChart(leftPercentage, rightPercentage);
+    
+    const c = content[currentLang];
+    let resultCategory, resultDescription, strengths, development;
+
+    if (leftPercentage > 60) {
+        userDominanceType = 'left';
+        resultCategory = c.resultCategoryLeft;
+        resultDescription = c.resultDescriptionLeft;
+        strengths = c.results.left.strengths;
+        development = c.results.left.development;
+    } else if (rightPercentage > 60) {
+        userDominanceType = 'right';
+        resultCategory = c.resultCategoryRight;
+        resultDescription = c.resultDescriptionRight;
+        strengths = c.results.right.strengths;
+        development = c.results.right.development;
+    } else {
+        userDominanceType = 'balanced';
+        resultCategory = c.resultCategoryBalanced;
+        resultDescription = c.resultDescriptionBalanced;
+        strengths = c.results.balanced.strengths;
+        development = c.results.balanced.development;
+    }
+
+    document.getElementById('result-category').textContent = resultCategory;
+    document.getElementById('result-description').textContent = resultDescription;
+    document.getElementById('strengths-list').innerHTML = strengths.map(s => `<li>${s}</li>`).join('');
+    document.getElementById('development-list').innerHTML = development.map(d => `<li>${d}</li>`).join('');
+
+    const resultsContainer = document.getElementById('results-container');
+    resultsContainer.classList.remove('hidden');
+    resultsContainer.scrollIntoView({ behavior: 'smooth' });
+
+    document.getElementById('gemini-output-container').classList.add('hidden');
+}
+
+function initChart() {
+    const ctx = document.getElementById('results-chart').getContext('2d');
+    resultsChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: [content[currentLang].leftBrainTitle, content[currentLang].rightBrainTitle],
+            datasets: [{
+                label: '%',
+                data: [50, 50],
+                backgroundColor: ['#2E5077', '#C3B2E3'],
+                borderColor: ['#2E5077', '#C3B2E3'],
+                borderWidth: 1
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: {
+                    beginAtZero: true,
+                    max: 100,
+                    ticks: {
+                        callback: function(value) { return value + "%" }
+                    }
+                },
+                y: {
+                    grid: { display: false }
+                }
+            },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return `${context.dataset.label}: ${context.raw.toFixed(1)}%`;
+                        },
+                        title: function(tooltipItems) {
+                            const item = tooltipItems[0];
+                            let label = item.chart.data.labels[item.dataIndex];
+                            if (Array.isArray(label)) {
+                              return label.join(' ');
+                            } else {
+                              return label;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+function updateChart(leftPercentage, rightPercentage) {
+    resultsChart.data.labels = [content[currentLang].leftBrainTitle, content[currentLang].rightBrainTitle];
+    resultsChart.data.datasets[0].data = [leftPercentage, rightPercentage];
+    resultsChart.update();
+}
+
+function showModal(message) {
+    const modal = document.getElementById('loading-modal');
+    document.getElementById('loading-message').textContent = message;
+    modal.classList.remove('hidden');
+}
+
+function hideModal() {
+    const modal = document.getElementById('loading-modal');
+    modal.classList.add('hidden');
+}
+
+async function getGeminiOutput(type) {
+    const isArabic = currentLang === 'ar';
+    const dominanceText = userDominanceType === 'left' ? content.ar.resultCategoryLeft : (userDominanceType === 'right' ? content.ar.resultCategoryRight : content.ar.resultCategoryBalanced);
+    const loadingMessage = content[currentLang].loadingMessage;
+    const geminiOutputTitle = isArabic ? 
+        (type === 'career' ? content.ar.geminiOutputTitleCareer : content.ar.geminiOutputTitlePlan) :
+        (type === 'career' ? content.en.geminiOutputTitleCareer : content.en.geminiOutputTitlePlan);
+
+    showModal(loadingMessage);
+    
+    let userPrompt, systemPrompt;
+
+    if (type === 'career') {
+        systemPrompt = isArabic ?
+            "بصفتك مستشارًا مهنيًا خبيرًا في التطور الشخصي، قم بتوليد قائمة بخمسة مسارات مهنية مناسبة لنمط الهيمنة الدماغية المحدد. لكل مسار مهني، قدم تبريرًا موجزًا ومباشرًا. يجب أن يكون التبرير عبارة عن جملة واحدة فقط. تأكد من أن الرد مكتوب باللغة العربية الفصحى. يجب أن يكون الناتج نصًا منسقًا." :
+            "You are a career counselor specializing in personal development. Generate a list of 5 suitable career paths for the specified brain dominance style. For each career, provide a brief, direct justification. The justification should be a single sentence. The output should be a single JSON array of objects with keys `career` and `justification`.";
+        userPrompt = isArabic ?
+            `استنادًا إلى النمط التالي: "${dominanceText}"، اقترح مسارات مهنية:` :
+            `Based on the following brain dominance style: "${userDominanceType}", suggest career paths.`;
+    } else { // 'plan'
+        systemPrompt = isArabic ?
+            "بصفتك مدربًا شخصيًا متخصصًا في التطور السلوكي، قم بإنشاء خطة تطوير مخصصة لمساعدة شخص ما بناءً على نمطه السائد في الهيمنة الدماغية. قدم خطة من 5 خطوات عملية وقابلة للتنفيذ. لكل خطوة، قدم نصيحة موجزة حول كيفية تنفيذها. تأكد من أن الرد مكتوب باللغة العربية الفصحى. يجب أن يكون الناتج نصًا منسقًا." :
+            "You are a personal coach specializing in behavioral development. Create a personalized development plan to help someone based on their dominant brain style. Provide a 5-step action plan with practical and actionable steps. For each step, provide a brief tip on how to execute it. The output should be a single JSON array of objects with keys `step` and `tip`.";
+        userPrompt = isArabic ?
+            `استنادًا إلى النمط التالي: "${dominanceText}"، قم بإنشاء خطة تطوير:` :
+            `Based on the following brain dominance style: "${userDominanceType}", create a development plan.`;
+    }
+
+    const apiKey = "";
+    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+    let payload = {
+        contents: [{ parts: [{ text: userPrompt }] }],
+        tools: [{ "google_search": {} }],
+        systemInstruction: {
+            parts: [{ text: systemPrompt }]
+        },
+    };
+
+    if (isArabic) {
+        payload.generationConfig = {
+            responseMimeType: "text/plain",
+        };
+    } else {
+        payload.generationConfig = {
+            responseMimeType: "application/json",
+            responseSchema: {
+                type: "ARRAY",
+                items: {
+                    type: "OBJECT",
+                    properties: {
+                        "step": { "type": "STRING" },
+                        "tip": { "type": "STRING" }
+                    }
+                }
+            }
+        };
+    }
+    
+    try {
+        const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+        let generatedContent = '';
+
+        if (isArabic) {
+            generatedContent = result.candidates?.[0]?.content?.parts?.[0]?.text || 'Error generating content.';
+        } else {
+            const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (text) {
+                try {
+                    const parsedJson = JSON.parse(text);
+                    if (Array.isArray(parsedJson)) {
+                        generatedContent = parsedJson.map(item => {
+                            if (type === 'career') {
+                                return `<p class="font-bold mb-1">${item.career}</p><p class="mb-3 text-sm">${item.justification}</p>`;
+                            } else { // 'plan'
+                                return `<p class="font-bold mb-1">${item.step}</p><p class="mb-3 text-sm">${item.tip}</p>`;
+                            }
+                        }).join('');
+                    } else {
+                        generatedContent = 'Error: Unexpected JSON format.';
+                    }
+                } catch (e) {
+                    generatedContent = 'Error parsing JSON response.';
+                }
+            } else {
+                generatedContent = 'Error generating content.';
+            }
+        }
+
+        document.getElementById('gemini-output-title').textContent = geminiOutputTitle;
+        document.getElementById('gemini-output').innerHTML = generatedContent;
+        document.getElementById('gemini-output-container').classList.remove('hidden');
+        document.getElementById('gemini-output-container').scrollIntoView({ behavior: 'smooth' });
+    } catch (error) {
+        console.error("Gemini API call failed:", error);
+        showModal(isArabic ? 'حدث خطأ. الرجاء المحاولة مرة أخرى لاحقًا.' : 'An error occurred. Please try again later.');
+    } finally {
+        hideModal();
+    }
+}
+</script>
+</body>
+</html>
+
+
+
